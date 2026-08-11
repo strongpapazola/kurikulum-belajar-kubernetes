@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 09 — Database: CNPG</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 09</p>
+  <h1>Database: CloudNativePG</h1>
+  <p class="lede">Database di Kubernetes dulunya tabu — pod fana + data abadi = kombinasi seram.
+  Jawabannya pola <b>operator</b>: program yang tinggal di cluster dan berprofesi jadi <i>DBA
+  robot</i>. Kamu menulis keinginan ("Postgres 3 instance, 5Gi"), CNPG yang membidani, mengasuh,
+  dan — kalau primary mati — memimpin pemilu penggantinya.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Operator = pola terpenting k8s modern.</b> CRD (jenis surat baru: <code>Cluster</code>)
+      + controller (robot yang mewujudkannya). Semua yang kamu pelajari di modul 01 — keinginan vs
+      kenyataan — dipakai untuk hal serumit database.</li>
+    <li><b>Satu CR melahirkan:</b> pod per instance (PVC masing-masing — ingat node-bound modul
+      04? justru pas, karena redundansinya di lapis data), Secret <code>&lt;nama&gt;-app</code>
+      (kredensial siap pakai), Service <code>-rw</code> (selalu primary) dan <code>-ro</code>
+      (replika).</li>
+    <li><b>Failover otomatis, tanpa etcd tambahan.</b> Panitia pemilunya = API Kubernetes sendiri.
+      Primary mati → operator memilih replika ber-WAL terdepan → promote → Service
+      <code>-rw</code> pindah. Belasan detik, nol tangan manusia. (Pembanding: Patroni juga bisa,
+      tapi kamu yang merakit etcd + HAProxy-nya sendiri.)</li>
+    <li><b>Primary lama yang balik</b> otomatis di-<code>pg_rewind</code> dan masuk barisan jadi
+      replika — episode yang di dunia lama sering berujung lembur.</li>
+    <li><b><code>instances: 1</code> = tanpa failover.</b> Mesin pemilu butuh minimal 2 kandidat
+      (idealnya ganjil). Selama single-node: backup eksternal (S3) adalah satu-satunya nyawa
+      cadangan — pasang SEBELUM data betulan masuk.</li>
+  </ul>
+
+  <pre><code>apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: {name: app-db, namespace: staging}
+spec:
+  instances: 3                  # ganjil! 1 = tanpa failover
+  storage: {size: 5Gi, storageClass: local-path}
+# lahir otomatis: Secret app-db-app, Service app-db-rw / app-db-ro
+# app tinggal: env dari secret app-db-app, host = app-db-rw</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>Cluster Postgres — fase &amp; primary saat ini</h3><button class="lab-btn" data-lab="cnpg">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Operator CNPG kita hidup di namespace <code>infra</code>; daftar DB-nya deklaratif di satu
+      file data (<code>clusters: []</code>) — mengisi list = melahirkan DB lewat git push.</li>
+    <li>Migrasi masuk juga deklaratif: <code>bootstrap.initdb.import</code> menyedot DB lama
+      (bahkan lintas versi major), <code>bootstrap.recovery</code> memulihkan dari backup S3 —
+      tidak ada ritual <code>rsync</code> folder data, selamanya.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

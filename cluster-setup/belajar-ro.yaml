@@ -1,0 +1,58 @@
+# Kartu akses BACA-SAJA untuk situs kurikulum (browser).
+# Sengaja TANPA secrets — lab modul 08 justru memamerkan 403-nya.
+# Terapkan: kubectl apply -f belajar-ro.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: belajar-ro
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: belajar-ro
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces, pods, services, endpoints, persistentvolumeclaims, persistentvolumes, configmaps, events]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list]
+  - apiGroups: [metrics.k8s.io]          # kubectl top versi browser (modul 10)
+    resources: [nodes, pods]
+    verbs: [get, list]
+  - apiGroups: [helm.toolkit.fluxcd.io, source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io]
+    resources: ["*"]                     # modul 05-06 (HelmRelease, GitRepository, Kustomization)
+    verbs: [get, list]
+  - apiGroups: [apisix.apache.org]
+    resources: ["*"]                     # modul 07 (ApisixRoute dkk)
+    verbs: [get, list]
+  - apiGroups: [postgresql.cnpg.io]
+    resources: ["*"]                     # modul 09 (Cluster CNPG)
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: belajar-ro
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: belajar-ro
+subjects:
+  - kind: ServiceAccount
+    name: belajar-ro
+    namespace: kube-system
+---
+# Token permanen untuk SA di atas (k8s modern tidak membuatnya otomatis).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: belajar-ro-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: belajar-ro
+type: kubernetes.io/service-account-token

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 10 — Monitoring &amp; metrics</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 10</p>
+  <h1>Monitoring &amp; metrics</h1>
+  <p class="lede">Dua alat ukur yang sering ketukar: <b>metrics-server</b> = timbangan kilat
+  ("beratnya SEKARANG berapa?" — untuk <code>kubectl top</code> &amp; HPA, tanpa riwayat), dan
+  <b>Prometheus</b> = buku harian ("beratnya seminggu terakhir naik-turun bagaimana?" — riwayat,
+  grafik, alert). <b>Grafana</b> cuma kacamatanya: dia menggambar apa yang Prometheus catat.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Prometheus itu penjemput, bukan penerima</b> (pull, bukan push): tiap 30 detik dia
+      mendatangi endpoint <code>/metrics</code> para app. Siapa yang didatangi? Didaftarkan lewat
+      <code>ServiceMonitor</code>/<code>PodMonitor</code> — CRD lagi, deklaratif lagi.</li>
+    <li><b>Exporter nyala ≠ data mengalir.</b> Luka nyata kami: dashboard APISIX lengkap tapi
+      kosong — exporternya hidup, tapi plugin metrik belum dipasang <i>di route-nya</i>. Selalu
+      telusuri rantainya: app mengeluarkan → Prometheus menjemput → Grafana menggambar; putus di
+      mana pun, panelnya kosong.</li>
+    <li><b>Riwayat butuh disk.</b> Prometheus tanpa PVC = amnesia setiap restart (modul 04
+      dipakai di sini: PVC 10Gi + retensi).</li>
+    <li><b>Monitoring-as-code:</b> dashboard Grafana (JSON/ID), datasource, alert rule — semua bisa
+      YAML di git. Klik-klik manual di UI akan hilang; yang di git abadi.</li>
+    <li><b>Alert = mata yang tak pernah tidur:</b> PrometheusRule (kondisi) + Alertmanager
+      (kirim ke Telegram/Slack). Dashboard untuk dilihat; alert untuk yang tidak sedang
+      melihat.</li>
+  </ul>
+
+  <pre><code>kind: ServiceMonitor            # "Prometheus, jemput metrik ke sini"
+metadata: {name: web, namespace: staging}
+spec:
+  selector: {matchLabels: {app: web}}   # service berlabel ini
+  endpoints: [{port: metrics, interval: 30s}]</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <p>Dua tombol ini memakai API <code>metrics.k8s.io</code> — kamu sedang menjalankan
+  <code>kubectl top</code> dari dalam browser:</p>
+  <div class="card lab">
+    <div class="lab-head"><h3>Timbangan node</h3><button class="lab-btn" data-lab="topnodes">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>15 pod paling rakus memori</h3><button class="lab-btn" data-lab="toppods">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Stack kita: <code>kube-prometheus-stack</code> (Prometheus + Grafana + operator dalam satu
+      chart) di namespace <code>infra</code>, PVC 10Gi, dashboard dideklarasikan lewat values —
+      nol klik manual.</li>
+    <li>Tombol "pod paling rakus" di atas adalah alat yang sama yang kami pakai menimbang
+      "Rancher berat beneran nggak sih" — sekarang timbangannya milikmu juga.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

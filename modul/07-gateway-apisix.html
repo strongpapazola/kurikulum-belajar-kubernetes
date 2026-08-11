@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 07 — Gateway: APISIX</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 07</p>
+  <h1>Gateway: APISIX</h1>
+  <p class="lede">Puluhan service di dalam, tapi pintu masuk dari luar cukup <b>satu</b>: gateway —
+  satpam depan kompleks. Semua tamu lapor ke dia; dia membaca <b>Host</b> (mau ke domain apa) dan
+  <b>path</b> (lorong mana), lalu mengantar ke service yang tepat.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Rantainya:</b> browser → NodePort si gateway (satu port untuk SEMUA app) → APISIX
+      mencocokkan Host/path → Service → pod. Tambah app baru = tambah aturan, bukan tambah
+      port.</li>
+    <li><b>ApisixRoute</b> = satu baris di buku satpam: "tamu untuk
+      <code>grafana.staging.example.com</code> antar ke service <code>grafana:80</code>".
+      Wildcard DNS (<code>*.staging…</code> → IP node) membuat tiap app dapat subdomain gratis
+      tanpa mengedit DNS lagi.</li>
+    <li><b>Jebakan senyap #1:</b> lupa <code>ingressClassName: apisix</code> → route dicuekin
+      controller tanpa pesan error apa pun, tamu disambut 404.</li>
+    <li><b>TLS diterminasi di gerbang.</b> Sertifikat cukup dipegang satpam (ApisixTls +
+      cert-manager); ke dalam boleh HTTP polos. App tidak perlu tahu-menahu soal sertifikat.</li>
+    <li><b>Karena dia memegang semua lalu lintas,</b> gateway jadi titik strategis: plugin CORS,
+      rate-limit, rewrite, auth, sampai metrik per-route ke Prometheus — tanpa mengubah satu baris
+      kode app.</li>
+  </ul>
+
+  <pre><code>apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata: {name: grafana, namespace: infra}
+spec:
+  ingressClassName: apisix        # WAJIB — tanpa ini: 404 sunyi
+  http:
+    - name: utama
+      match:
+        hosts: [grafana.staging.example.com]
+        paths: ["/*"]
+      backends:
+        - serviceName: grafana
+          servicePort: 80</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>Buku satpam — semua route yang terdaftar</h3><button class="lab-btn" data-lab="apisix">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Pola kita: wildcard <code>*.staging.k3s.contoh.id</code> → IP node; HTTP di
+      <code>:30980</code>, HTTPS di <code>:30943</code> dengan CA internal (gembok hijau setelah
+      CA-nya di-import — resep yang sama dipakai situs ini di
+      <code>cluster-setup/</code>).</li>
+    <li>Route Rancher kita membawa pelajaran websocket: APISIX meneruskan header upgrade secara
+      default, jadi shell/log realtime jalan tanpa setelan ekstra.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 01 — Peta dunia Kubernetes</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 01</p>
+  <h1>Peta dunia Kubernetes</h1>
+  <p class="lede">Bayangkan satu kompleks perumahan. Kompleksnya = <b>cluster</b>. Tiap rumah =
+  <b>node</b> (server beneran). Di dalam rumah ada kamar-kamar kos = <b>pod</b>, dan tiap kamar
+  dihuni satu-dua <b>container</b> (aplikasimu). Di tengah kompleks ada kantor RT: <b>API server</b>.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Semua lewat kantor RT.</b> <code>kubectl</code>, dashboard, Flux, bahkan situs ini —
+      tidak ada yang menyentuh rumah langsung. Semuanya menitip surat ke API server, dan petugas
+      lapangan (<code>kubelet</code> di tiap node) yang mengeksekusi.</li>
+    <li><b>Deklaratif, bukan perintah.</b> Kamu tidak bilang "jalankan program!" — kamu menaruh
+      <i>surat keinginan</i> (YAML): "aku ingin ada 3 kamar berisi nginx." Kubernetes terus-menerus
+      membandingkan keinginan vs kenyataan, lalu mengejar selisihnya. Ini disebut
+      <i>reconciliation</i> — konsep terpenting di seluruh kurikulum ini.</li>
+    <li><b>Control plane vs worker.</b> Node yang menjalankan kantor RT (API server, scheduler,
+      etcd si buku catatan) = control plane. k3s meringkas semua itu jadi satu binari kecil —
+      makanya satu server 10Gi pun cukup untuk belajar.</li>
+    <li><b>Scheduler = panitia penempatan.</b> Pod baru belum punya rumah; scheduler memilihkan
+      node berdasarkan sisa CPU/RAM dan aturan (affinity). Kamu jarang menyapanya, tapi keputusannya
+      terasa di mana-mana (nanti ketemu lagi di modul storage!).</li>
+  </ul>
+
+  <h2>Surat keinginan paling sederhana</h2>
+  <pre><code>apiVersion: v1
+kind: Pod                # jenis suratnya
+metadata:
+  name: halo             # nama penghuni
+spec:
+  containers:
+    - name: web
+      image: nginx:1.27  # isi kamarnya</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>Versi cluster</h3><button class="lab-btn" data-lab="version">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>Daftar node — rumah-rumah di kompleksmu</h3><button class="lab-btn" data-lab="nodes">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Cluster belajar kita: k3s satu node — kantor RT dan rumah warga numpang di gedung yang sama.
+      Sah-sah saja; bedanya cuma tidak ada yang menolong kalau gedungnya roboh (tunggu modul 09).</li>
+    <li>Semua tombol lab di situs ini = surat resmi ke kantor RT (<code>GET /api/...</code>) memakai
+      kartu akses read-only. Modul 08 membahas kartunya.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

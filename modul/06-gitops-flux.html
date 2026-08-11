@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 06 — GitOps &amp; Flux</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 06</p>
+  <h1>GitOps &amp; Flux</h1>
+  <p class="lede">Ide besarnya satu kalimat: <b>cluster tidak lagi disuruh-suruh; dia membaca.</b>
+  Satu repo git jadi sumber kebenaran, dan robot bernama Flux terus menyamakan isi cluster dengan
+  isi repo. Deploy = <code>git push</code>. Audit = <code>git log</code>. Rollback =
+  <code>git revert</code>.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>GitRepository</b> = "repo mana yang kubaca" (kurir menarik salinan tiap interval).</li>
+    <li><b>Kustomization</b> = "folder mana yang kuterapkan" + aturannya:
+      <code>prune: true</code> (yang hilang dari git ikut dihapus di cluster — repo benar-benar
+      berkuasa), <code>wait</code> (tunggu sehat), <code>dependsOn</code> (urutan antar folder).</li>
+    <li><b>HelmRelease</b> = resep Helm versi surat: chart apa, versi berapa, bumbunya apa —
+      helm-controller yang memasak. Modul 05 + 06 menikah di objek ini.</li>
+    <li><b>Drift correction.</b> Ubah manual pakai <code>kubectl edit</code>? Beberapa menit
+      kemudian Flux mengembalikannya. Ini bukan bug — ini kontraknya: yang tidak lewat git,
+      tidak dianggap.</li>
+    <li><b>Arah panah terbalik dari CI klasik.</b> Jenkins tidak lagi menyodok cluster lewat SSH;
+      dia cukup <i>mengedit file di repo flux</i> (ganti tag image), commit, push — selesai
+      tugasnya. Yang menyentuh cluster hanya Flux, dari dalam.</li>
+  </ul>
+
+  <pre><code>kind: Kustomization            # (punya Flux, bukan kustomize biasa)
+metadata: {name: apps-staging, namespace: flux-system}
+spec:
+  interval: 5m                 # ritme membandingkan git vs cluster
+  path: ./apps/staging         # folder yang dijaga
+  prune: true                  # yang lenyap dari git ikut dicabut
+  sourceRef: {kind: GitRepository, name: flux-system}</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>GitRepository — repo yang sedang dibaca kurir</h3><button class="lab-btn" data-lab="gitrepo">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>Kustomization — folder yang dijaga + status Ready</h3><button class="lab-btn" data-lab="kustomization">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Repo flux kita membagi dua dunia: <code>infrastructure/</code> (gateway, monitoring,
+      operator — digenerate tool <code>./cluster</code>) dan <code>apps/&lt;env&gt;/</code>
+      (wilayah kekuasaan Jenkins — manusia dilarang iseng di sana).</li>
+    <li>Revisi di lab Kustomization = SHA commit git — cocokkan dengan <code>git log</code>
+      repo-mu: itulah bukti "yang jalan di cluster = commit yang ini".</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

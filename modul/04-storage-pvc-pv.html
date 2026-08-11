@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 04 — Storage: PVC, PV, StorageClass</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 04</p>
+  <h1>Storage: PVC, PV, StorageClass</h1>
+  <p class="lede">Pod tidak pernah menyentuh disk langsung. Dia mengisi <b>tiket permintaan</b>
+  (PVC), tiket diproses <b>pabrik</b> (StorageClass), dan lahirlah <b>sertifikat</b> (PV) yang
+  menunjuk folder asli di salah satu node. Tiga makhluk, satu rantai.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>PVC</b> hidup di namespace ("aku minta 5Gi, kelas local-path"). <b>PV</b> milik
+      cluster — pasangannya satu-banding-satu dengan PVC yang mengklaimnya.</li>
+    <li><b>StorageClass</b> menentukan pabriknya: di k3s bawaannya <code>local-path</code> —
+      folder biasa di disk node (<code>/var/lib/rancher/k3s/storage/pvc-…</code>). Di cloud,
+      pabriknya bikin EBS/Ceph/NFS; rantainya sama persis.</li>
+    <li><b><code>WaitForFirstConsumer</code>:</b> pabrik local-path menunggu scheduler memilih node
+      dulu, baru membuat folder <i>di node itu</i>. Konsekuensinya: PV menunjuk satu node spesifik →
+      pod terpaku di sana selamanya. Inilah <b>node-bound</b>.</li>
+    <li><b>Reclaim <code>Delete</code>:</b> hapus tiketnya → sertifikat + folder ikut lenyap.
+      (<code>Retain</code> = folder yatim tapi selamat, harus dibereskan manual.)</li>
+    <li><b>local-path tidak bisa membesar</b> (no volume expansion) dan tidak bisa pindah node.
+      Obat kedua kelemahan itu bukan di lapis storage — tapi di lapis aplikasi (replika DB,
+      modul 09) atau backup.</li>
+  </ul>
+
+  <pre><code>kind: PersistentVolumeClaim
+metadata: {name: data-app, namespace: staging}
+spec:
+  accessModes: [ReadWriteOnce]     # satu node yang boleh me-mount
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+# di pod:
+#   volumes: [{name: data, persistentVolumeClaim: {claimName: data-app}}]
+#   containers[0].volumeMounts: [{name: data, mountPath: /data}]</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>PVC — tiket-tiket yang beredar</h3><button class="lab-btn" data-lab="pvc">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>PV — sertifikat + node tempatnya terpaku</h3><button class="lab-btn" data-lab="pv">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>StorageClass — pabrik yang tersedia</h3><button class="lab-btn" data-lab="sc">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Di cluster kita pemegang tiket terbesar: Prometheus (10Gi, biar riwayat metrik selamat dari
+      restart) — cek kolom "diklaim oleh" di lab PV.</li>
+    <li>Kolom <i>node</i> di lab PV itulah bukti node-bound: setiap sertifikat menyebut nama node.
+      Di cluster satu-node semua barisnya sama; begitu multi-node, barisnya menyebar.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

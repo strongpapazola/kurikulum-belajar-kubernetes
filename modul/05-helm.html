@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 05 — Helm</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 05</p>
+  <h1>Helm</h1>
+  <p class="lede">Satu aplikasi butuh 5–10 lembar YAML (Deployment, Service, ConfigMap, …), dan
+  antar-lingkungan cuma beda sedikit. Helm menjadikannya <b>resep masakan</b>: <b>chart</b> =
+  resepnya (template), <b>values</b> = bumbunya, <b>release</b> = masakan yang terhidang di
+  cluster.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Chart</b> = folder berisi <code>Chart.yaml</code>, <code>values.yaml</code> (bumbu
+      default), dan <code>templates/*.yaml</code> penuh <code>{{ .Values.xxx }}</code>.</li>
+    <li><b>Satu resep, banyak masakan.</b> Chart yang sama dipakai staging (1 replika, domain
+      staging) dan production (3 replika, domain asli) — yang beda cuma file values.</li>
+    <li><b>Release punya riwayat.</b> <code>helm upgrade</code> menyimpan revisi;
+      <code>helm rollback web 4</code> = mesin waktu. <code>helm uninstall</code> membereskan
+      SEMUA yang dibawa release itu — tidak ada YAML tercecer.</li>
+    <li><b>Chart bisa punya anak.</b> <code>kube-prometheus-stack</code> misalnya membawa Grafana
+      sebagai <i>subchart</i> — kamu tidak akan menemukan "helm grafana" berdiri sendiri, dia nebeng
+      di dalam. Bumbunya diteruskan lewat kunci <code>grafana:</code> di values induk.</li>
+    <li><b>Dua cara memasak:</b> manual (<code>helm install/upgrade</code> dari laptop) atau — cara
+      kita — dititipkan ke GitOps: objek <code>HelmRelease</code> di git, robot yang memasak
+      (modul 06).</li>
+  </ul>
+
+  <pre><code># templates/deployment.yaml (potongan resep)
+spec:
+  replicas: {{ .Values.replicas }}
+  template:
+    spec:
+      containers:
+        - image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+---
+# values-staging.yaml (bumbu)
+replicas: 1
+image: {repository: registry.acme.id/web, tag: v1.4.2}</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>HelmRelease — masakan yang sedang terhidang</h3><button class="lab-btn" data-lab="helmreleases">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Chart internal kita bernama <code>generic-service</code>: satu resep untuk hampir semua app
+      (expose, env, HPA, probe) — pipeline CI tinggal menyetel bumbu per produk.</li>
+    <li>Penamaan release itu jebakan klasik: tanpa <code>releaseName</code> eksplisit,
+      helm-controller menamai <code>&lt;namespace&gt;-&lt;nama&gt;</code> — service-mu ikut berubah
+      nama dan semua yang menunjuknya patah. Kita selalu menulisnya eksplisit.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

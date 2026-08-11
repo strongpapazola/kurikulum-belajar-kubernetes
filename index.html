@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id" data-root=".">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kurikulum Belajar Kubernetes</title>
+<meta name="description" content="Kurikulum Kubernetes berbahasa manusia — dengan lab yang nyolok ke cluster-mu sendiri, langsung dari browser.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+
+<section class="hero wrap">
+  <h1>Belajar Kubernetes, bahasa manusia</h1>
+  <p class="lede">Sepuluh modul dari nol sampai GitOps — pod, storage, Helm, Flux, gateway, secrets,
+  database, monitoring. Tiap modul punya <b>lab hidup</b>: tombol yang benar-benar bertanya ke
+  cluster-mu sendiri, langsung dari browser.</p>
+  <div class="callout">
+    <b>Privasi dulu:</b> situs ini statis, tidak punya backend. Kubeconfig yang kamu tempel di
+    <a href="lab.html">Lab</a> disimpan <i>hanya</i> di localStorage browser ini — tidak dikirim ke
+    mana-mana, dan bisa dihapus satu klik. Cluster-mu perlu 3 persiapan kecil dulu (token read-only,
+    CORS, trust CA) — resepnya di <a href="cluster-setup/README.md">cluster-setup/</a>.
+  </div>
+</section>
+
+<section class="grid wrap" id="modulGrid"></section>
+
+<script src="assets/vendor/js-yaml.min.js"></script>
+<script src="assets/kube.js"></script>
+<script src="assets/labs.js"></script>
+<script src="assets/nav.js"></script>
+<script>
+(function () {
+  var g = document.getElementById('modulGrid');
+  var h = '';
+  window.KBK_MODUL.forEach(function (m) {
+    var beres = localStorage.getItem('kbk.done.' + m.slug);
+    h += '<a class="card kartu" href="modul/' + m.slug + '.html">' +
+      (beres ? '<span class="beres">✓</span>' : '') +
+      '<span class="no">MODUL ' + m.n + '</span>' +
+      '<h3>' + m.judul + '</h3><p>' + m.desc + '</p></a>';
+  });
+  h += '<a class="card kartu" href="lab.html"><span class="no" style="color:var(--accent)">LAB</span>' +
+    '<h3>Colok cluster-mu</h3><p>tempel kubeconfig (localStorage saja), lalu jelajahi: node, pod, PVC, HelmRelease, route, DB, metrics</p></a>';
+  g.innerHTML = h;
+})();
+</script>
+</body>
+</html>

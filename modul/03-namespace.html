@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 03 — Namespace</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 03</p>
+  <h1>Namespace</h1>
+  <p class="lede">Satu kompleks, banyak blok. <b>Namespace</b> membagi cluster jadi
+  lingkungan-lingkungan bernama — <code>staging</code>, <code>production</code>,
+  <code>infra</code> — supaya penghuni tidak saling senggol dan tagihannya bisa dipisah.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Nama boleh kembar antar blok.</b> <code>staging/web</code> dan <code>production/web</code>
+      dua makhluk berbeda. DNS internalnya ikut blok:
+      <code>web.staging.svc.cluster.local</code>.</li>
+    <li><b>Bukan tembok keamanan.</b> Pod di <code>staging</code> tetap bisa menelepon service di
+      <code>production</code> kecuali dipasangi NetworkPolicy. Namespace itu rak arsip, bukan
+      brankas.</li>
+    <li><b>Yang namespaced vs yang tidak.</b> Pod, Service, Secret, PVC → punya blok.
+      Node, PV, StorageClass, ClusterRole → milik kompleks (cluster-scoped). Perhatikan: PVC
+      namespaced tapi PV tidak — kita bedah di modul 04.</li>
+    <li><b>Alat tertib:</b> ResourceQuota (jatah CPU/RAM per blok) dan LimitRange (default per
+      kamar) — supaya satu tim tidak menghabiskan listrik sekompleks.</li>
+    <li><b>Hapus namespace = hapus seisinya.</b> Satu perintah, seisi blok rata. Hormati dia
+      seperti <code>rm -rf</code>.</li>
+  </ul>
+
+  <pre><code>apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+  labels:
+    environment: staging   # label di namespace kepakai buat kebijakan &amp; filter</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>Daftar namespace + kepadatan podnya</h3><button class="lab-btn" data-lab="namespaces">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Cluster kita membagi per lingkungan: <code>staging</code>, <code>preproduction</code>,
+      <code>sandbox</code>, <code>production</code>, plus <code>infra</code> untuk perkakas bersama
+      (monitoring, reloader, operator DB) dan <code>flux-system</code> untuk si kurir GitOps.</li>
+    <li>Pola foldernya ikut namespace juga: <code>apps/&lt;env&gt;/</code> di repo flux — satu blok,
+      satu folder.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

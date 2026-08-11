@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id" data-root=".">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab — colok cluster-mu</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+
+<main class="wrap artikel">
+  <p class="crumb">Lab</p>
+  <h1>Colok cluster-mu</h1>
+  <p class="lede">Tempel kubeconfig <b>ber-token</b> (bukan client-cert — browser tidak bisa; bikin
+  lewat <a href="cluster-setup/README.md"><code>cluster-setup/</code></a>). Disimpan hanya di
+  localStorage browser ini.</p>
+
+  <div class="card">
+    <div id="adaKC" style="display:none">
+      <div class="sidik" id="sidik"></div>
+      <div class="btnrow">
+        <button class="btn2" id="btnTes">tes ulang koneksi</button>
+        <button class="btn2 bahaya" id="btnLupa">lupakan kubeconfig</button>
+      </div>
+    </div>
+    <div id="tanpaKC">
+      <textarea id="kc" spellcheck="false" placeholder="apiVersion: v1
+kind: Config
+clusters:
+- name: staging-k3s
+  cluster: {server: https://127.0.0.1:6443}
+users:
+- name: belajar-ro
+  user: {token: ...}          # <- WAJIB token, bukan client-certificate-data
+contexts:
+- name: belajar@staging-k3s
+  context: {cluster: staging-k3s, user: belajar-ro}
+current-context: belajar@staging-k3s"></textarea>
+      <div class="btnrow">
+        <button class="lab-btn" id="btnSimpan" style="border:0">simpan ke localStorage &amp; tes</button>
+      </div>
+    </div>
+    <div class="lab-out" id="hasilTes" style="margin-top:12px"></div>
+  </div>
+
+  <h2>Jelajah</h2>
+  <p>Semua tombol di bawah = <code>GET</code> read-only ke API cluster-mu. Error pun pelajaran —
+  panel diagnosisnya akan bilang tembok mana yang menghalangi.</p>
+  <div id="panelGrid"></div>
+</main>
+
+<script src="assets/vendor/js-yaml.min.js"></script>
+<script src="assets/kube.js"></script>
+<script src="assets/labs.js"></script>
+<script src="assets/nav.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  function segarkan() {
+    var cfg = window.KBK.read();
+    var tersimpan = window.KBK.ada();
+    $('adaKC').style.display = tersimpan ? '' : 'none';
+    $('tanpaKC').style.display = tersimpan ? 'none' : '';
+    if (cfg) {
+      $('sidik').innerHTML = 'tersimpan ✓ &nbsp; server <b>' + KBK.esc(cfg.server) + '</b>' +
+        ' &nbsp;·&nbsp; context <b>' + KBK.esc(cfg.context) + '</b>' +
+        ' &nbsp;·&nbsp; user <b>' + KBK.esc(cfg.user) + '</b>' +
+        ' &nbsp;·&nbsp; token ' + String(cfg.token).length + ' karakter (tidak ditampilkan)';
+    } else if (tersimpan) {
+      $('sidik').innerHTML = '<span class="pill pill-bad">kubeconfig tersimpan tapi tidak valid</span> — lupakan lalu tempel ulang.';
+    }
+  }
+
+  async function tes() {
+    $('hasilTes').innerHTML = '<div class="lab-loading">menghubungi /version…</div>';
+    try {
+      var v = await window.KBK.tes();
+      $('hasilTes').innerHTML = '<div class="callout"><b>Terhubung!</b> Cluster menjawab: ' +
+        KBK.esc(v.gitVersion) + ' (' + KBK.esc(v.platform) + '). Silakan jelajah di bawah.</div>';
+    } catch (e) {
+      $('hasilTes').innerHTML = window.KBK.diagnosisHTML(e);
+    }
+  }
+
+  $('btnSimpan').onclick = function () {
+    try { window.KBK.save($('kc').value); }
+    catch (e) { $('hasilTes').innerHTML = window.KBK.diagnosisHTML(e); return; }
+    $('kc').value = '';
+    segarkan(); tes();
+  };
+  $('btnTes').onclick = tes;
+  $('btnLupa').onclick = function () {
+    window.KBK.forget();
+    $('hasilTes').innerHTML = '<div class="callout">Sudah dilupakan — localStorage bersih.</div>';
+    segarkan();
+  };
+
+  var urutan = ['version', 'nodes', 'namespaces', 'pods', 'deploy', 'services',
+    'pvc', 'pv', 'sc', 'helmreleases', 'gitrepo', 'kustomization',
+    'apisix', 'cnpg', 'secretsdemo', 'topnodes', 'toppods'];
+  var h = '';
+  urutan.forEach(function (id) {
+    var lab = window.KBK_LABS[id];
+    if (!lab) return;
+    h += '<div class="card lab"><div class="lab-head"><h3>' + KBK.esc(lab.judul) + '</h3>' +
+      '<button class="lab-btn" data-lab="' + id + '">jalankan</button></div>' +
+      '<div class="lab-out"></div></div>';
+  });
+  $('panelGrid').innerHTML = h;
+
+  segarkan();
+})();
+</script>
+</body>
+</html>

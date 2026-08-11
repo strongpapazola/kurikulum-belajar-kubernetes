@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 02 — Pod, Deployment, Service</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 02</p>
+  <h1>Pod, Deployment, Service</h1>
+  <p class="lede">Aturan pertama dunia pod: <b>pod itu fana</b>. Dia bisa mati kapan saja — node
+  penuh, aplikasi crash, upgrade lewat. Maka jangan pernah sayang sama satu pod; sayangilah
+  <i>jumlah</i>-nya. Itulah kenapa ada dua pengurus di atasnya.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Deployment = mandor.</b> Kamu bilang "aku mau 3 replika image ini" — mandor yang
+      memastikan selalu ada 3, mengganti yang mati, dan saat kamu ganti versi image dia melakukan
+      <i>rolling update</i>: bangun kamar baru dulu, baru bongkar yang lama (nol downtime).</li>
+    <li><b>Pod baru = alamat baru.</b> IP pod berubah tiap kali lahir ulang. Kalau app lain menghafal
+      IP pod, besok patah hati.</li>
+    <li><b>Service = resepsionis dengan nomor tetap.</b> Satu nama stabil
+      (<code>toko-fe.staging.svc</code>) yang meneruskan tamu ke pod mana pun yang sedang hidup
+      dan lolos <i>readiness</i>. Pemilihan anggotanya pakai <b>label</b> — bukan daftar nama,
+      tapi ciri-ciri: "semua pod berlabel <code>app: toko-fe</code>".</li>
+    <li><b>Tipe Service:</b> <code>ClusterIP</code> (hanya bisa ditelepon dari dalam kompleks),
+      <code>NodePort</code> (buka pintu samping di SEMUA node, port 30000–32767 — gerbang APISIX
+      kita masuk lewat sini), <code>LoadBalancer</code> (minta IP publik — butuh cloud).</li>
+  </ul>
+
+  <h2>Trio YAML-nya (dipadatkan)</h2>
+  <pre><code>kind: Deployment
+metadata: {name: web, namespace: staging}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}     # label = lem perekatnya
+    spec:
+      containers: [{name: web, image: nginx:1.27, ports: [{containerPort: 80}]}]
+---
+kind: Service
+metadata: {name: web, namespace: staging}
+spec:
+  selector: {app: web}                 # "anggotaku: yang berlabel ini"
+  ports: [{port: 80, targetPort: 80}]</code></pre>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>Semua pod (perhatikan kolom restart)</h3><button class="lab-btn" data-lab="pods">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>Deployment — mandor &amp; target replikanya</h3><button class="lab-btn" data-lab="deploy">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>Service — cari yang punya NodePort 30xxx</h3><button class="lab-btn" data-lab="services">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Di cluster kita, APISIX dipajang sebagai NodePort <code>30980</code> (HTTP) dan
+      <code>30943</code> (HTTPS) — coba temukan di lab Service di atas.</li>
+    <li>Scale manual (<code>kubectl scale</code>) akan <i>dikoreksi balik</i> kalau deployment-mu
+      diurus GitOps — angka replika yang sah tinggal di git (modul 06).</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>
