@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="id" data-root="..">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul 11 — Multi-node &amp; HA: nambah worker, nambah master</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☸️</text></svg>">
+</head>
+<body>
+<main class="wrap artikel">
+  <p class="crumb">Modul 11</p>
+  <h1>Multi-node &amp; HA: nambah worker, nambah master</h1>
+  <p class="lede">Satu rumah lama-lama sesak. Nambah <b>worker</b> = bangun rumah baru di kompleks —
+  gampang, dua perintah. Nambah <b>master</b> = buka cabang kantor RT — ada ritualnya, dan jumlah
+  kantornya <b>wajib ganjil</b>. Modul ini tentang dua hal itu, plus kenapa aturan ganjilnya bukan takhayul.</p>
+
+  <h2>Inti</h2>
+  <ul>
+    <li><b>Server = otak + otot; agent = otot doang.</b> Di k3s, node master (perannya bernama
+      <code>server</code>) ikut menjalankan pod — beda dengan cluster besar yang masternya steril.
+      Makanya satu node saja sudah cluster utuh. Di <code>kubectl get nodes</code>, worker murni
+      tampil ber-ROLES <code>&lt;none&gt;</code> — itu bukan error, itu bahasa halus untuk "warga biasa".</li>
+    <li><b>Token join = alamat + kunci + anti-nyasar.</b> Token server (file
+      <code>node-token</code> di master) diawali <code>K10...</code> — itu sidik jari CA cluster.
+      Agent memakainya untuk memastikan dia menghadap kantor RT yang <i>benar</i>, bukan kantor palsu
+      yang kebetulan nangkring di IP yang sama.</li>
+    <li><b>Tidak ada tombol promote.</b> Ganti peran (worker→master atau sebaliknya) = <i>lahir
+      ulang</i>: uninstall, lalu install dengan peran baru. Identitas lama tidak bisa disulap.</li>
+    <li><b>Otak tunggal menulis di kitab pribadi.</b> Server k3s sendirian memakai SQLite. Begitu mau
+      keroyokan (multi-master), kitabnya harus jadi <b>etcd</b> — untungnya migrasinya satu flag
+      (<code>cluster-init</code>), isi kitab dipindah otomatis.</li>
+    <li><b>Hukum ganjil hanya untuk otak.</b> Worker bebas genap-ganjil — mereka tidak ikut voting,
+      cuma kerja. (Replika database juga bebas — wasitnya kantor RT, lihat modul 09.)</li>
+  </ul>
+
+  <h2>Nambah worker: dua perintah</h2>
+  <p>Di master, ambil tokennya:</p>
+  <pre><code>cat /var/lib/rancher/k3s/server/node-token</code></pre>
+  <p>Di calon worker, installer yang sama tapi mode <code>agent</code>:</p>
+  <pre><code># INSTALL_K3S_VERSION: WAJIB samakan dengan versi master
+curl -sfL https://get.k3s.io | \
+  INSTALL_K3S_VERSION="v1.36.2+k3s1" \
+  K3S_URL="https://&lt;ip-master&gt;:6443" \
+  K3S_TOKEN="K10...token-tadi" \
+  sh -s - agent</code></pre>
+  <p>Di balik layar: unduh binari → daftar ke master bawa token → master menerbitkan sertifikat →
+  kubelet nyala → node muncul <code>Ready</code> dalam ±1 menit. Tiga syarat yang sering kelupaan:</p>
+  <ul>
+    <li>Versi agent tidak boleh lebih tinggi dari master — makanya selalu <b>pin versi</b>.</li>
+    <li>Jalur antarnode harus tembus: <code>6443/tcp</code> (ke master), <code>8472/udp</code> +
+      <code>10250/tcp</code> (dua arah).</li>
+    <li>Join lewat alamat yang tidak dikenal sertifikat master (mis. IP VPN)? Master perlu
+      ditambah <code>tls-san</code> dulu, atau agent ditolak TLS.</li>
+  </ul>
+  <p>Nyesel? Di worker ada script bawaan <code>k3s-agent-uninstall.sh</code>, lalu
+  <code>kubectl delete node &lt;nama&gt;</code> dari luar.</p>
+
+  <h2>Nambah master: ritual naik takhta</h2>
+  <p><b>Langkah 0 — migrasi kitab (sekali saja, di master pertama):</b></p>
+  <pre><code>echo "cluster-init: true" &gt;&gt; /etc/rancher/k3s/config.yaml
+systemctl restart k3s        # SQLite → etcd, isi dipindah otomatis</code></pre>
+  <p><b>Langkah 1 — kalau kandidatnya bekas worker</b>, kosongkan dan cabut identitas lamanya:</p>
+  <pre><code>kubectl drain &lt;nama&gt; --ignore-daemonsets --delete-emptydir-data
+kubectl delete node &lt;nama&gt;
+# lalu di node-nya: k3s-agent-uninstall.sh</code></pre>
+  <p><b>Langkah 2 — lahir ulang sebagai server</b> (perhatikan: <code>server --server</code>,
+  bukan <code>agent</code> + <code>K3S_URL</code>):</p>
+  <pre><code>curl -sfL https://get.k3s.io | \
+  INSTALL_K3S_VERSION="v1.36.2+k3s1" \
+  K3S_TOKEN="K10...token-yang-sama" \
+  sh -s - server --server https://&lt;ip-master-1&gt;:6443</code></pre>
+  <p>Verifikasi: ROLES-nya berubah jadi <code>control-plane,etcd,master</code>. Dan ini penting:
+  <b>jangan berhenti di dua master</b> — lihat tabel di bawah kenapa dua justru turun kelas.
+  Rencanakan langsung sampai tiga di hari yang sama.</p>
+
+  <h2>Kenapa wajib ganjil: tabel quorum</h2>
+  <p>Quorum = mayoritas = separuh + 1. Keputusan (dan hak menulis ke kitab) hanya sah kalau
+  mayoritas anggota hadir:</p>
+  <table class="k">
+    <tr><th>Master</th><th>Butuh hidup</th><th>Boleh mati</th><th>Catatan</th></tr>
+    <tr><td>1</td><td>1</td><td>0</td><td>baseline — cluster belajar kita</td></tr>
+    <tr><td>2</td><td>2</td><td><b>0</b></td><td>dua mesin, toleransi tetap NOL — peluang celaka malah dobel</td></tr>
+    <tr><td>3</td><td>2</td><td><b>1</b></td><td>sweet spot pertama</td></tr>
+    <tr><td>4</td><td>3</td><td>1</td><td>+1 mesin dari 3, toleransi TIDAK naik</td></tr>
+    <tr><td>5</td><td>3</td><td><b>2</b></td><td>sweet spot kedua; &gt;5 jarang perlu</td></tr>
+  </table>
+  <p>Kenapa harus mayoritas, bukan "yang masih hidup"? Bayangkan kabel antar ruang server putus —
+  kompleks terbelah dua kubu yang sama-sama merasa kubu sebelah mati. Kalau dua-duanya boleh menulis,
+  lahir <i>dua kebenaran yang bercabang</i> (split-brain) — bencana data paling najis di dunia
+  terdistribusi. Aturan mayoritas menjaminnya mustahil: dari belahan mana pun, maksimal satu kubu
+  yang bisa &gt;50%. Kubu 2-dari-3 lanjut memerintah; kubu 1-dari-3 tahu diri, puasa menulis.
+  Di dua master yang terbelah 1-1? Tidak ada yang mayoritas — <b>semua membeku</b>. Itulah kenapa
+  2 lebih rapuh dari 1, dan tangga yang waras selalu 1 → 3 → 5.</p>
+
+  <h2>Lab — coba di cluster-mu</h2>
+  <div class="card lab">
+    <div class="lab-head"><h3>Daftar node — siapa otak, siapa otot (lihat kolom ROLES)</h3><button class="lab-btn" data-lab="nodes">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+  <div class="card lab">
+    <div class="lab-head"><h3>Timbang tiap rumah — CPU/RAM per node</h3><button class="lab-btn" data-lab="topnodes">jalankan</button></div>
+    <div class="lab-out"></div>
+  </div>
+
+  <h2>Di dunia nyata</h2>
+  <ul>
+    <li>Cluster belajar kita masih satu node: otak merangkap otot. Semua resep di atas adalah jalur
+      pembesarannya — worker dulu (murah, aman), trio master belakangan (saat mesinnya ada).</li>
+    <li>Join yang as-code: playbook <code>install-k3s</code> di repo ansible (grup
+      <code>k3s_server</code> / <code>k3s_agent</code>) — token dipanen langsung dari master via
+      <code>hostvars</code>, tidak pernah disalin manusia atau nginep di git. Panduan lengkapnya
+      (VPN, tls-san, label zona) ada di <code>PANDUAN.md</code> sebelah playbook-nya.</li>
+    <li><b>Jangan bentangkan otak lewat VPN/WAN.</b> etcd cerewet soal latency; master kembar-tiga
+      harus sekandang. Mesin di seberang VPN cukup jadi agent — pod-nya tetap jalan saat link putus,
+      cuma yatim sementara (tidak ada yang mengatur sampai link balik).</li>
+    <li>Bonus begitu kitabmu jadi etcd: <code>k3s etcd-snapshot save</code> — backup otak satu
+      perintah, yang SQLite tidak punya.</li>
+  </ul>
+</main>
+<script src="../assets/vendor/js-yaml.min.js"></script>
+<script src="../assets/kube.js"></script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

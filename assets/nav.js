@@ -15,7 +15,8 @@
     { n: '07', slug: '07-gateway-apisix', judul: 'Gateway: APISIX', desc: 'satpam depan — host & path menentukan paket diantar ke service mana' },
     { n: '08', slug: '08-secrets-sops-rbac', judul: 'Secrets, SOPS, RBAC', desc: 'base64 bukan enkripsi; amplop bersegel di git; kartu akses API' },
     { n: '09', slug: '09-database-cnpg', judul: 'Database: CNPG', desc: 'Postgres diasuh operator — replika, failover otomatis, backup' },
-    { n: '10', slug: '10-monitoring', judul: 'Monitoring & metrics', desc: 'timbangan kilat metrics-server, buku harian Prometheus, kacamata Grafana' }
+    { n: '10', slug: '10-monitoring', judul: 'Monitoring & metrics', desc: 'timbangan kilat metrics-server, buku harian Prometheus, kacamata Grafana' },
+    { n: '11', slug: '11-multi-node-ha', judul: 'Multi-node & HA', desc: 'nambah rumah (worker), buka cabang kantor RT (master) — dan kenapa otak wajib ganjil' }
   ];
   window.KBK_MODUL = MODUL;
 

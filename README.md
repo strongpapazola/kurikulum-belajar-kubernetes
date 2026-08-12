@@ -1,6 +1,6 @@
 # kurikulum-belajar-kubernetes ☸
 
-Kurikulum Kubernetes berbahasa manusia — 10 modul dari nol sampai GitOps —
+Kurikulum Kubernetes berbahasa manusia — 11 modul dari nol sampai GitOps —
 dengan **lab hidup**: tombol di tiap modul benar-benar bertanya ke cluster-mu
 sendiri, langsung dari browser (`fetch()` → API Kubernetes).
 
@@ -13,7 +13,7 @@ browser** — tidak pernah dikirim ke mana pun, dihapus satu klik.
 ```
 index.html            etalase kurikulum (+ progres per modul, localStorage)
 lab.html              kelola kubeconfig + 17 panel jelajah (read-only)
-modul/01..10-*.html   materi: pod, storage, helm, flux, gateway, secrets, cnpg, monitoring
+modul/01..11-*.html   materi: pod, storage, helm, flux, gateway, secrets, cnpg, monitoring, multi-node
 assets/kube.js        parse kubeconfig, simpan localStorage, klien fetch + diagnosis error
 assets/labs.js        registry lab (GET-only: nodes, pvc, helmreleases, top pods, ...)
 cluster-setup/        resep membuka 3 tembok browser: token RBAC, CORS k3s, trust CA
